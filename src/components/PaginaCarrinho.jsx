@@ -1,67 +1,93 @@
 import Imagem from './Imagem.jsx'
-import produtoCaderno from '../assets/produtos/produto-caderno-capa-dura-universitario.jpg'
-import produtoCaneta from '../assets/produtos/produto-caneta-esferografica-bic.jpg'
-
-const itens = [
-  {
-    id: 'caderno',
-    nome: 'Caderno Universitário Capa Dura 15X1 240 Folhas Brief Azul Spiral',
-    preco: 19.99,
-    quantidade: 1,
-    imagem: produtoCaderno,
-  },
-  {
-    id: 'caneta',
-    nome: 'Caneta Esferográfica BIC Escrita Média Cristal Dura Mais, Preta',
-    preco: 2.19,
-    quantidade: 3,
-    imagem: produtoCaneta,
-  },
-]
 
 const formatarPreco = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export default function PaginaCarrinho() {
-  const precoTotal = itens.reduce((total, item) => total + item.preco * item.quantidade, 0)
+export default function PaginaCarrinho({
+  itens,
+  carregando,
+  erroCatalogo,
+  erroCarrinho,
+  onChangeQuantity,
+  onRemove,
+  onContinueShopping,
+}) {
+  const quantidadeTotal = itens.reduce((total, item) => total + item.quantidade, 0)
+  const precoTotal = itens.reduce((total, item) => total + item.priceCentavos * item.quantidade, 0)
+
+  if (carregando) {
+    return <main className="cart-page container-fluid"><p role="status">Carregando seu carrinho...</p></main>
+  }
 
   return (
     <main className="cart-page container-fluid">
-      <h1>Carrinho <span>({itens.length} itens)</span></h1>
-      <div className="cart-table-wrap">
-        <table className="cart-table">
-          <thead>
-            <tr>
-              <th scope="col">Itens</th>
-              <th scope="col">Preço</th>
-              <th scope="col">Quantidade</th>
-              <th scope="col">Total</th>
-              <th scope="col"><span className="visually-hidden">Ações</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {itens.map((item) => (
-              <tr key={item.id}>
-                <td data-label="Itens">
-                  <div className="cart-product">
-                    <Imagem src={item.imagem} alt={item.nome} label={item.nome} className="cart-product-image" />
-                    <span>{item.nome}</span>
-                  </div>
-                </td>
-                <td data-label="Preço">{formatarPreco(item.preco)}</td>
-                <td data-label="Quantidade">{String(item.quantidade).padStart(2, '0')}</td>
-                <td data-label="Total">{formatarPreco(item.preco * item.quantidade)}</td>
-                <td data-label="Ações">
-                  <button className="cart-remove btn btn-outline-danger" type="button">Remover</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="cart-summary">
-        <strong>Total: {formatarPreco(precoTotal)}</strong>
-        <button className="btn btn-primary" type="button">Pagar</button>
-      </div>
+      <h1>Carrinho <span>({quantidadeTotal} {quantidadeTotal === 1 ? 'item' : 'itens'})</span></h1>
+      {erroCarrinho && <p className="alert alert-warning" role="alert">{erroCarrinho}</p>}
+      {erroCatalogo ? (
+        <p className="alert alert-danger" role="alert">{erroCatalogo}</p>
+      ) : itens.length === 0 ? (
+        <div className="cart-empty">
+          <p>Seu carrinho está vazio.</p>
+          <button className="btn btn-outline-primary" type="button" onClick={onContinueShopping}>Continuar comprando</button>
+        </div>
+      ) : (
+        <>
+          <div className="cart-table-wrap">
+            <table className="cart-table">
+              <thead>
+                <tr>
+                  <th scope="col">Itens</th>
+                  <th scope="col">Preço</th>
+                  <th scope="col">Quantidade</th>
+                  <th scope="col">Total</th>
+                  <th scope="col"><span className="visually-hidden">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {itens.map((item) => (
+                  <tr key={item.id}>
+                    <td data-label="Itens">
+                      <div className="cart-product">
+                        <Imagem src={item.image} alt={item.name} label={item.name} className="cart-product-image" />
+                        <span>{item.name}</span>
+                      </div>
+                    </td>
+                    <td data-label="Preço">{formatarPreco(item.priceCentavos / 100)}</td>
+                    <td data-label="Quantidade">
+                      <div className="cart-quantity-control" aria-label={`Quantidade de ${item.name}`}>
+                        <button
+                          type="button"
+                          aria-label={`Diminuir quantidade de ${item.name}`}
+                          onClick={() => onChangeQuantity(item.id, item.quantidade - 1)}
+                          disabled={item.quantidade <= 1}
+                        >
+                          −
+                        </button>
+                        <span aria-live="polite">{item.quantidade}</span>
+                        <button
+                          type="button"
+                          aria-label={`Aumentar quantidade de ${item.name}`}
+                          onClick={() => onChangeQuantity(item.id, item.quantidade + 1)}
+                          disabled={item.quantidade >= 99}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </td>
+                    <td data-label="Total">{formatarPreco(item.priceCentavos * item.quantidade / 100)}</td>
+                    <td data-label="Ações">
+                      <button className="cart-remove btn btn-outline-danger" type="button" onClick={() => onRemove(item.id)}>Remover</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="cart-summary">
+            <strong>Total: {formatarPreco(precoTotal / 100)}</strong>
+            <button className="btn btn-outline-primary" type="button" onClick={onContinueShopping}>Continuar comprando</button>
+          </div>
+        </>
+      )}
     </main>
   )
 }

@@ -2,17 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import categoriaArtigosReligiosos from './assets/categorias/categoria-artigos-religiosos.jpg'
-import categoriaArteCriatividade from './assets/categorias/categoria-arte-criatividade.jpg'
-import categoriaOrganizacao from './assets/categorias/categoria-organizacao.jpg'
-import categoriaPapelaria from './assets/categorias/categoria-papelaria.jpg'
-import categoriaPresentes from './assets/categorias/categoria-presentes.jpg'
-import bannerVoltaAsAulas from './assets/carrosel/banner-volta-as-aulas.png'
-import produtoCaderno from './assets/produtos/produto-caderno-capa-dura-universitario.jpg'
-import produtoCaneta from './assets/produtos/produto-caneta-esferografica-bic.jpg'
-import produtoMarcaTexto from './assets/produtos/produto-marca-texto-bic-brite-liner.jpg'
-import produtoResma from './assets/produtos/produto-resma-papel-report-a4.jpg'
-import produtoTerco from './assets/produtos/produto-terco-cordao-madeira.png'
 import './Acesso.css'
 import CarrosselDestaques from './components/CarrosselDestaques.jsx'
 import CabecalhoLoja from './components/CabecalhoLoja.jsx'
@@ -32,54 +21,49 @@ import SecaoCategorias from './components/SecaoCategorias.jsx'
 import SecaoProdutos from './components/SecaoProdutos.jsx'
 import { auth, db } from './firebase.js'
 import { firebaseErrorMessage } from './firebaseErrorMessage.js'
+import { carregarCatalogo, excluirItemCatalogo, salvarItemCatalogo } from './catalogoFirestore.js'
 import './App.css'
 
-const categoriasHome = [
-  { name: 'Papelaria', image: categoriaPapelaria },
-  { name: 'Arte e Criatividade', image: categoriaArteCriatividade },
-  { name: 'Organização', image: categoriaOrganizacao },
-  { name: 'Presentes', image: categoriaPresentes },
-  { name: 'Artigos religiosos', image: categoriaArtigosReligiosos },
-]
+const categoriasAdicionais = [{ name: 'Mais vendidos' }]
+const CART_STORAGE_KEY = 'lojinha:carrinho'
 
-const categoriasAdicionais = [{ name: 'Fardamento' }, { name: 'Mais vendidos' }]
+function carregarCarrinhoInicial() {
+  try {
+    const itens = JSON.parse(window.localStorage.getItem(CART_STORAGE_KEY) || '[]')
+    return Array.isArray(itens) ? itens : []
+  } catch {
+    return []
+  }
+}
 
-const products = [
-  { name: 'Caneta Esferográfica BIC Escrita Média Cristal Dura Mais, Preta', category: 'Papelaria', price: 'R$ 2,19', image: produtoCaneta },
-  {
-    name: 'Caderno Universitário Capa Dura 15X1 240 Folhas Brief Azul Spiral',
-    category: 'Papelaria',
-    price: 'R$ 19,99',
-    image: produtoCaderno,
-    brand: 'Spiral',
-    description: 'Caderno universitário de capa dura para acompanhar seus estudos e organizar as anotações do dia a dia.',
-    specifications: [
-      'Formato: 200 mm x 275 mm',
-      'Número de folhas: 240',
-      'Número de matérias: 15 matérias',
-      'Capa e contracapa: dura com papelão 820 g/m²',
-      'Revestimento em papel couchê 120 g/m² com parte interna pautada',
-      'Bolsa personalizada em papel 110 g/m²',
-      'Miolo pautado padrão em papel offset 56 g/m²',
-    ],
-  },
-  { name: 'Terço no Cordão com Triângulo de Nossa Senhora', category: 'Artigos religiosos', price: 'R$ 18,90', image: produtoTerco },
-  { name: 'Resma de Papel A4 Report 75g 500 folhas', category: 'Papelaria', price: 'R$ 34,15', image: produtoResma },
-  { name: 'Marca Texto BIC Brite Liner C/5', category: 'Papelaria', price: 'R$ 21,90', image: produtoMarcaTexto },
-]
+function EstadoCatalogo({ erro }) {
+  return (
+    <main className="store-main">
+      <div className={`alert ${erro ? 'alert-danger' : 'alert-info'} m-3`} role={erro ? 'alert' : 'status'}>
+        {erro || 'Carregando o catálogo...'}
+      </div>
+    </main>
+  )
+}
 
-const slidesIniciais = [
-  { title: 'Volta às aulas!', description: 'Tudo o que você precisa pro ano letivo, num só lugar.', image: bannerVoltaAsAulas },
-  { title: 'Ideias que ganham cor', description: 'Materiais para criar, desenhar e tirar seus planos do papel.', image: bannerVoltaAsAulas },
-  { title: 'Seu espaço, do seu jeito', description: 'Encontre tudo para deixar a rotina mais organizada.', image: bannerVoltaAsAulas },
-]
+function mensagemErroCatalogo(error, fallback) {
+  const mensagem = firebaseErrorMessage(error, fallback)
+  if (error?.code) return `${mensagem} (código: ${error.code})`
+  return error?.message ? `${mensagem} (${error.message})` : mensagem
+}
 
-function RotaCategoria({ categorias, categoriasGerenciaveis, produtos, adminMode, onOpenAdmin }) {
+function RotaCategoria({ categorias, categoriasGerenciaveis, produtos, adminMode, onOpenAdmin, catalogoCarregando, erroCatalogo }) {
   const navigate = useNavigate()
   const { nomeCategoria } = useParams()
+  if (catalogoCarregando || erroCatalogo) return <EstadoCatalogo erro={erroCatalogo} />
+
   const categoria = decodeURIComponent(nomeCategoria)
+  if (categoria !== 'Categorias' && !categorias.some((item) => item.name === categoria)) {
+    return <Navigate to={adminMode ? '/admin' : '/'} replace />
+  }
+
   const categoryPath = (name) => `${adminMode ? '/admin' : ''}/categoria/${encodeURIComponent(name)}`
-  const productPath = (produto) => `${adminMode ? '/admin' : ''}/produto/${produtos.indexOf(produto)}`
+  const productPath = (produto) => `${adminMode ? '/admin' : ''}/produto/${produto.id}`
 
   return (
     <main className="store-main">
@@ -102,10 +86,12 @@ function RotaCategoria({ categorias, categoriasGerenciaveis, produtos, adminMode
   )
 }
 
-function RotaProduto({ produtos, adminMode, onOpenAdmin }) {
+function RotaProduto({ produtos, adminMode, onOpenAdmin, onAddToCart, catalogoCarregando, erroCatalogo }) {
   const navigate = useNavigate()
   const { idProduto } = useParams()
-  const produto = produtos[Number(idProduto)]
+  if (catalogoCarregando || erroCatalogo) return <EstadoCatalogo erro={erroCatalogo} />
+
+  const produto = produtos.find((item) => item.id === idProduto)
 
   if (!produto) return <Navigate to={adminMode ? '/admin' : '/'} replace />
 
@@ -113,10 +99,13 @@ function RotaProduto({ produtos, adminMode, onOpenAdmin }) {
     <main className="store-main">
       <PaginaProduto
         produto={produto}
-        onBack={() => navigate(`${adminMode ? '/admin' : ''}/categoria/${encodeURIComponent(produto.category)}`)}
+        onBack={() => navigate(produto.category
+          ? `${adminMode ? '/admin' : ''}/categoria/${encodeURIComponent(produto.category)}`
+          : adminMode ? '/admin' : '/')}
         adminMode={adminMode}
         onEdit={() => onOpenAdmin('produto', produtos.indexOf(produto))}
         onDelete={() => onOpenAdmin('produto', produtos.indexOf(produto), 'delete')}
+        onAddToCart={onAddToCart}
       />
     </main>
   )
@@ -126,9 +115,11 @@ function Loja() {
   const navigate = useNavigate()
   const location = useLocation()
   const [activeSlide, setActiveSlide] = useState(0)
-  const [destaques, setDestaques] = useState(slidesIniciais)
-  const [categorias, setCategorias] = useState(categoriasHome)
-  const [produtos, setProdutos] = useState(products)
+  const [destaques, setDestaques] = useState([])
+  const [categorias, setCategorias] = useState([])
+  const [produtos, setProdutos] = useState([])
+  const [catalogoCarregando, setCatalogoCarregando] = useState(true)
+  const [erroCatalogo, setErroCatalogo] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Todas as categorias')
   const [usuario, setUsuario] = useState(null)
@@ -137,7 +128,17 @@ function Loja() {
   const [erroSessao, setErroSessao] = useState('')
   const [adminDialog, setAdminDialog] = useState(null)
   const adminDialogSequence = useRef(0)
+  const [carrinho, setCarrinho] = useState(carregarCarrinhoInicial)
+  const [erroCarrinho, setErroCarrinho] = useState('')
   const filteredProducts = produtos.filter((product) => product.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
+  const idsProdutos = new Set(produtos.map((produto) => produto.id))
+  const carrinhoAtivo = catalogoCarregando || erroCatalogo
+    ? carrinho
+    : carrinho.filter((item) => idsProdutos.has(item.id))
+  const itensCarrinho = carrinhoAtivo.flatMap((item) => {
+    const produto = produtos.find((produtoCatalogo) => produtoCatalogo.id === item.id)
+    return produto ? [{ ...produto, quantidade: item.quantidade }] : []
+  })
   const paginaAcesso = ['/login', '/cadastro', '/recuperar-senha'].includes(location.pathname)
   const paginaAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
   const caminhoLoja = (path) => `${paginaAdmin ? '/admin' : ''}${path === '/' ? '' : path}`
@@ -149,12 +150,49 @@ function Loja() {
       ? 'produtos'
       : location.hash === '#contato' ? 'contato' : ''
 
+  function atualizarCatalogo(catalogo) {
+    setCategorias(catalogo.categorias)
+    setProdutos(catalogo.produtos)
+    setDestaques(catalogo.destaques)
+    setActiveSlide((atual) => Math.min(atual, Math.max(0, catalogo.destaques.length - 1)))
+  }
+
+  useEffect(() => {
+    let cancelado = false
+
+    async function carregarDadosCatalogo() {
+      try {
+        const catalogo = await carregarCatalogo()
+        if (cancelado) return
+        atualizarCatalogo(catalogo)
+      } catch (error) {
+        if (cancelado) return
+        setErroCatalogo(mensagemErroCatalogo(error, 'Não foi possível carregar o catálogo. Tente novamente.'))
+      } finally {
+        if (!cancelado) setCatalogoCarregando(false)
+      }
+    }
+
+    carregarDadosCatalogo()
+
+    return () => {
+      cancelado = true
+    }
+  }, [])
+
+  function atualizarCarrinho(itens) {
+    setCarrinho(itens)
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(itens))
+      setErroCarrinho('')
+    } catch {
+      setErroCarrinho('Não foi possível salvar o carrinho neste navegador.')
+    }
+  }
+
   useEffect(() => {
     let requestId = 0
-    let cancelled = false
-    let unsubscribe = () => {}
-
-    async function handleAuthState(firebaseUser) {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       const currentRequest = ++requestId
       setErroSessao('')
       if (!firebaseUser) {
@@ -196,25 +234,10 @@ function Loja() {
       } finally {
         if (currentRequest === requestId) setAuthCarregando(false)
       }
-    }
-
-    async function startAsGuest() {
-      try {
-        await signOut(auth)
-        if (!cancelled) unsubscribe = onAuthStateChanged(auth, handleAuthState)
-      } catch (error) {
-        if (cancelled) return
-        setUsuario(null)
-        setUsuarioAdmin(false)
-        setErroSessao(firebaseErrorMessage(error, 'Não foi possível iniciar sua sessão como visitante.'))
-        setAuthCarregando(false)
-      }
-    }
-
-    startAsGuest()
+    })
 
     return () => {
-      cancelled = true
+      requestId += 1
       unsubscribe()
     }
   }, [])
@@ -254,6 +277,35 @@ function Loja() {
 
   function openCart() {
     navigate(caminhoLoja('/carrinho'))
+  }
+
+  function adicionarAoCarrinho(id, quantidade) {
+    if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 99) {
+      setErroCarrinho('Informe uma quantidade válida para adicionar ao carrinho.')
+      return
+    }
+
+    if (!produtos.some((produto) => produto.id === id)) {
+      setErroCarrinho('Esse produto não está mais disponível no catálogo.')
+      return
+    }
+
+    const itemExistente = carrinhoAtivo.find((item) => item.id === id)
+    const novosItens = itemExistente
+      ? carrinhoAtivo.map((item) => item.id === id
+        ? { ...item, quantidade: Math.min(99, item.quantidade + quantidade) }
+        : item)
+      : [...carrinhoAtivo, { id, quantidade }]
+    atualizarCarrinho(novosItens)
+  }
+
+  function alterarQuantidadeCarrinho(id, quantidade) {
+    if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 99) return
+    atualizarCarrinho(carrinhoAtivo.map((item) => item.id === id ? { ...item, quantidade } : item))
+  }
+
+  function removerDoCarrinho(id) {
+    atualizarCarrinho(carrinhoAtivo.filter((item) => item.id !== id))
   }
 
   async function login(email, senha) {
@@ -347,26 +399,59 @@ function Loja() {
     navigateTo('produtos')
   }
 
-  function saveAdminCollection(tipo, items, categoryChange) {
-    if (tipo === 'destaque') {
-      setDestaques(items)
-      setActiveSlide((current) => items.length ? Math.min(current, items.length - 1) : 0)
+  async function atualizarCatalogoAposGravacao() {
+    try {
+      const catalogo = await carregarCatalogo()
+      atualizarCatalogo(catalogo)
+      setErroCatalogo('')
+    } catch (error) {
+      setErroCatalogo(`A alteração foi salva, mas o catálogo não pôde ser atualizado: ${mensagemErroCatalogo(error, 'verifique a conexão e as regras do Firestore.')}`)
     }
-    if (tipo === 'categoria') {
-      setCategorias(items)
-      if (categoryChange) {
-        setProdutos((current) => current.map((produto) => (
-          produto.category === categoryChange.oldName
-            ? { ...produto, category: categoryChange.newName }
-            : produto
-        )))
-        if (paginaAdmin && location.pathname === `/admin/categoria/${encodeURIComponent(categoryChange.oldName)}`) {
-          navigate(`/admin/categoria/${encodeURIComponent(categoryChange.newName)}`)
-        }
-      }
-      if (items.length < categorias.length && paginaAdmin && location.pathname.startsWith('/admin/categoria/')) navigate('/admin')
+  }
+
+  async function saveAdminItem(tipo, item, index) {
+    if (!usuarioAdmin || !auth.currentUser) {
+      throw new Error('É necessário estar conectado como administrador para salvar alterações.')
     }
-    if (tipo === 'produto') setProdutos(items)
+
+    const colecoes = { destaque: destaques, categoria: categorias, produto: produtos }
+    const itemAtual = index === null ? null : colecoes[tipo]?.[index]
+    if (index !== null && !itemAtual?.id) {
+      throw new Error('Não foi possível identificar o item que será editado.')
+    }
+
+    try {
+      await salvarItemCatalogo(tipo, item, itemAtual?.id)
+    } catch (error) {
+      throw new Error(error?.code
+        ? firebaseErrorMessage(error, 'Não foi possível salvar o item no Firestore.')
+        : error.message || 'Não foi possível salvar o item no Firestore.')
+    }
+
+    if (tipo === 'categoria' && itemAtual && paginaAdmin
+      && location.pathname === `/admin/categoria/${encodeURIComponent(itemAtual.name)}`) {
+      navigate(`/admin/categoria/${encodeURIComponent(item.name.trim())}`)
+    }
+
+    await atualizarCatalogoAposGravacao()
+  }
+
+  async function deleteAdminItem(tipo, id) {
+    if (!usuarioAdmin || !auth.currentUser) {
+      throw new Error('É necessário estar conectado como administrador para excluir itens.')
+    }
+
+    try {
+      await excluirItemCatalogo(tipo, id)
+    } catch (error) {
+      throw new Error(error?.code
+        ? firebaseErrorMessage(error, 'Não foi possível excluir o item do Firestore.')
+        : error.message || 'Não foi possível excluir o item do Firestore.')
+    }
+
+    await atualizarCatalogoAposGravacao()
+    if (paginaAdmin && tipo === 'categoria' && location.pathname.startsWith('/admin/categoria/')) navigate('/admin')
+    if (paginaAdmin && tipo === 'produto' && location.pathname.startsWith('/admin/produto/')) navigate('/admin')
   }
 
   function openAdminDialog(tipo, index = null, mode = 'form') {
@@ -404,41 +489,43 @@ function Loja() {
         />
       )}
       <Routes>
-        <Route path="/admin" element={protegerRotaAdmin(
+        <Route path="/admin" element={protegerRotaAdmin(catalogoCarregando || erroCatalogo ? (
+          <EstadoCatalogo erro={erroCatalogo} />
+        ) : (
           <main className="store-main">
             {destaques.length > 0
               ? <CarrosselDestaques activeSlide={activeSlide} onChangeSlide={setActiveSlide} slides={destaques} adminMode onAdd={() => openAdminDialog('destaque')} onEdit={() => openAdminDialog('destaque', activeSlide)} onDelete={() => openAdminDialog('destaque', activeSlide, 'delete')} />
               : <div className="admin-add-first"><AdminIconButton action="add" label="Adicionar primeiro destaque" onClick={() => openAdminDialog('destaque')} /></div>}
             <SecaoCategorias categorias={categorias} adminMode onAdd={() => openAdminDialog('categoria')} onEdit={(item) => openAdminDialog('categoria', categorias.indexOf(item))} onDelete={(item) => openAdminDialog('categoria', categorias.indexOf(item), 'delete')} onSelectCategory={(nome) => navigate(`/admin/categoria/${encodeURIComponent(nome)}`)} onShowAll={openProductCatalog} />
-            <SecaoProdutos produtos={filteredProducts} adminMode onAdd={() => openAdminDialog('produto')} onEdit={(item) => openAdminDialog('produto', produtos.indexOf(item))} onDelete={(item) => openAdminDialog('produto', produtos.indexOf(item), 'delete')} onSelectProduct={(produto) => navigate(`/admin/produto/${produtos.indexOf(produto)}`)} onShowAll={openProductCatalog} />
+            <SecaoProdutos produtos={filteredProducts} adminMode onAdd={() => openAdminDialog('produto')} onEdit={(item) => openAdminDialog('produto', produtos.indexOf(item))} onDelete={(item) => openAdminDialog('produto', produtos.indexOf(item), 'delete')} onSelectProduct={(produto) => navigate(`/admin/produto/${produto.id}`)} onShowAll={openProductCatalog} />
           </main>
-        )} />
-        <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} />)} />
-        <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} />)} />
-        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho />)} />
+        ))} />
+        <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
+        <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
+        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />)} />
         <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>)} />
         <Route path="/admin/impressao/formulario" element={protegerRotaAdmin(<main className="store-main"><FormularioImpressao /></main>)} />
-        <Route path="/" element={(
+        <Route path="/" element={catalogoCarregando || erroCatalogo ? <EstadoCatalogo erro={erroCatalogo} /> : (
           <main className="store-main">
             {destaques.length > 0 && <CarrosselDestaques activeSlide={activeSlide} onChangeSlide={setActiveSlide} slides={destaques} />}
             <SecaoCategorias categorias={categorias} onSelectCategory={(nome) => navigate(`/categoria/${encodeURIComponent(nome)}`)} onShowAll={openProductCatalog} />
-            <SecaoProdutos produtos={filteredProducts} onSelectProduct={(produto) => navigate(`/produto/${produtos.indexOf(produto)}`)} onShowAll={openProductCatalog} />
+            <SecaoProdutos produtos={filteredProducts} onSelectProduct={(produto) => navigate(`/produto/${produto.id}`)} onShowAll={openProductCatalog} />
           </main>
         )} />
-        <Route path="/categoria/:nomeCategoria" element={<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} />} />
-        <Route path="/produto/:idProduto" element={<RotaProduto produtos={produtos} />} />
+        <Route path="/categoria/:nomeCategoria" element={<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
+        <Route path="/produto/:idProduto" element={<RotaProduto produtos={produtos} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
         <Route path="/login" element={<PaginaLogin authCarregando={authCarregando} onLogin={login} onHome={goHome} onRegister={openRegistration} onRecover={openRecovery} />} />
         <Route path="/cadastro" element={<PaginaCadastro authCarregando={authCarregando} onHome={goHome} onCreateAccount={createAccount} />} />
         <Route path="/recuperar-senha" element={<PaginaRecuperacao onHome={goHome} onBackToLogin={() => navigate('/login')} onRecover={recoverPassword} />} />
         <Route path="/conta" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuarioAdmin ? <Navigate to="/admin" replace /> : usuario ? <main className="store-main"><PaginaConta usuario={usuario} onLogout={logout} onSave={saveAccount} /></main> : <Navigate to="/login" replace />} />
-        <Route path="/carrinho" element={<PaginaCarrinho />} />
+        <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />} />
         <Route path="/impressao" element={<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>} />
         <Route path="/impressao/formulario" element={<main className="store-main"><FormularioImpressao /></main>} />
         <Route path="/admin/*" element={protegerRotaAdmin(<Navigate to="/admin" replace />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {location.pathname !== '/carrinho' && <Rodape />}
-      <PaginaAdmin dialog={adminDialog} destaques={destaques} categorias={categorias} produtos={produtos} onSave={saveAdminCollection} onClose={() => setAdminDialog(null)} />
+      <PaginaAdmin dialog={adminDialog} destaques={destaques} categorias={categorias} produtos={produtos} onSave={saveAdminItem} onDelete={deleteAdminItem} onClose={() => setAdminDialog(null)} />
     </div>
   )
 }

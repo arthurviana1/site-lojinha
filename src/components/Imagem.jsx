@@ -5,7 +5,7 @@ export default function Imagem({ src, alt, label, className = '' }) {
 
   return (
     <div className={`image-slot ${className}`}>
-      {falhou ? (
+      {falhou || !src ? (
         <div className="image-placeholder" role="img" aria-label={alt}><span>{label}</span></div>
       ) : (
         <img src={src} alt={alt} onError={() => setFalhou(true)} />

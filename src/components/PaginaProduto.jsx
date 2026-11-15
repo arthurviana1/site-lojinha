@@ -2,13 +2,20 @@ import { useState } from 'react'
 import Imagem from './Imagem.jsx'
 import AdminIconButton from './AdminIconButton.jsx'
 
-export default function PaginaProduto({ produto, onBack, adminMode = false, onEdit, onDelete }) {
+export default function PaginaProduto({ produto, onBack, adminMode = false, onEdit, onDelete, onAddToCart }) {
   const imagens = produto.gallery ?? [produto.image]
   const especificacoes = produto.specifications ?? [
     `Categoria: ${produto.category}`,
     'Produto selecionado da Lojinha a Graciosa',
   ]
   const [imagemSelecionada, setImagemSelecionada] = useState(imagens[0])
+  const [quantidade, setQuantidade] = useState('1')
+  const [mensagemCarrinho, setMensagemCarrinho] = useState('')
+
+  function adicionarAoCarrinho() {
+    onAddToCart(produto.id, Number(quantidade))
+    setMensagemCarrinho('Adicionado ao carrinho.')
+  }
 
   return (
     <>
@@ -56,11 +63,12 @@ export default function PaginaProduto({ produto, onBack, adminMode = false, onEd
           <strong className="detail-price">{produto.price}</strong>
           <p className="stock-status">Estoque: disponível</p>
           <label htmlFor="quantity">Quantidade:</label>
-          <select className="form-select form-select-sm" id="quantity" defaultValue="1">
+          <select className="form-select form-select-sm" id="quantity" value={quantidade} onChange={(event) => setQuantidade(event.target.value)}>
             {[1, 2, 3, 4, 5].map((quantidade) => <option key={quantidade}>{quantidade}</option>)}
           </select>
           <button className="buy-now btn btn-primary" type="button" disabled>Comprar agora</button>
-          <button className="add-to-cart btn btn-outline-primary" type="button" disabled>Adicionar ao carrinho</button>
+          <button className="add-to-cart btn btn-outline-primary" type="button" onClick={adicionarAoCarrinho}>Adicionar ao carrinho</button>
+          {mensagemCarrinho && <p className="cart-add-confirmation" role="status">{mensagemCarrinho}</p>}
         </aside>
       </section>
     </>

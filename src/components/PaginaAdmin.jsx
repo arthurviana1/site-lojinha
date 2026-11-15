@@ -20,7 +20,7 @@ const configuracoes = {
     singular: 'produto',
     campos: [
       { name: 'name', label: 'Nome do produto', required: true },
-      { name: 'category', label: 'Categoria', type: 'category', required: true },
+      { name: 'categoryId', label: 'Categoria', type: 'category', required: true },
       { name: 'price', label: 'Preço', required: true, placeholder: 'R$ 0,00' },
       { name: 'image', label: 'URL ou caminho da imagem', required: true },
       { name: 'brand', label: 'Marca' },
@@ -29,18 +29,19 @@ const configuracoes = {
   },
 }
 
-export default function PaginaAdmin({ dialog, destaques, categorias, produtos, onSave, onClose }) {
+export default function PaginaAdmin({ dialog, destaques, categorias, produtos, onSave, onDelete, onClose }) {
   if (!dialog) return null
 
   const collections = { destaque: destaques, categoria: categorias, produto: produtos }
-  return <AdminModal key={dialog.id} dialog={dialog} collections={collections} produtos={produtos} categorias={categorias} onSave={onSave} onClose={onClose} />
+  return <AdminModal key={dialog.id} dialog={dialog} collections={collections} onSave={onSave} onDelete={onDelete} onClose={onClose} />
 }
 
-function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose }) {
+function AdminModal({ dialog, collections, onSave, onDelete, onClose }) {
   const [draft, setDraft] = useState(() => dialog.index === null ? {} : { ...collections[dialog.tipo][dialog.index] })
   const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
-  function saveItem(event) {
+  async function saveItem(event) {
     event.preventDefault()
     const { tipo, index } = dialog
     const currentItems = collections[tipo]
@@ -50,30 +51,39 @@ function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose
       return
     }
 
-    const savedDraft = tipo === 'categoria' ? { ...draft, name: draft.name.trim() } : draft
-    const updatedItems = index === null
-      ? [...currentItems, savedDraft]
-      : currentItems.map((item, itemIndex) => itemIndex === index ? savedDraft : item)
-    const categoryChange = tipo === 'categoria' && index !== null
-      ? { oldName: currentItems[index].name, newName: savedDraft.name }
-      : null
-    onSave(tipo, updatedItems, categoryChange)
-    onClose()
+    setSalvando(true)
+    setErro('')
+    try {
+      await onSave(tipo, draft, index)
+      onClose()
+    } catch (error) {
+      setErro(error.message || 'Não foi possível salvar. Tente novamente.')
+    } finally {
+      setSalvando(false)
+    }
   }
 
-  function deleteItem() {
+  async function deleteItem() {
     const { tipo, index } = dialog
-    onSave(tipo, collections[tipo].filter((_, itemIndex) => itemIndex !== index))
-    onClose()
+    setSalvando(true)
+    setErro('')
+    try {
+      await onDelete(tipo, collections[tipo][index].id)
+      onClose()
+    } catch (error) {
+      setErro(error.message || 'Não foi possível excluir. Tente novamente.')
+    } finally {
+      setSalvando(false)
+    }
   }
 
   const categoryInUse = dialog.mode === 'delete'
     && dialog.tipo === 'categoria'
-    && produtos.some((produto) => produto.category === categorias[dialog.index]?.name)
-  const lastCategory = dialog.mode === 'delete' && dialog.tipo === 'categoria' && categorias.length === 1
+    && collections.produto.some((produto) => produto.categoryId === collections.categoria[dialog.index]?.id)
+  const lastCategory = dialog.mode === 'delete' && dialog.tipo === 'categoria' && collections.categoria.length === 1
 
   return (
-    <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className="admin-modal-backdrop" onMouseDown={(event) => { if (!salvando && event.target === event.currentTarget) onClose() }}>
       <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
         {dialog.mode === 'form' ? (
           <>
@@ -81,7 +91,7 @@ function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose
               <div>
                 <h2 id="admin-modal-title">{dialog.index === null ? 'Adicionar' : 'Editar'} {configuracoes[dialog.tipo].singular}</h2>
               </div>
-              <button type="button" className="admin-modal-close" onClick={onClose} aria-label="Fechar">×</button>
+              <button type="button" className="admin-modal-close" onClick={onClose} aria-label="Fechar" disabled={salvando}>×</button>
             </div>
             <form onSubmit={saveItem}>
               {configuracoes[dialog.tipo].campos.map((campo) => (
@@ -101,7 +111,7 @@ function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose
                       onChange={(event) => setDraft({ ...draft, [campo.name]: event.target.value })}
                     >
                       <option value="" disabled>Selecione uma categoria</option>
-                      {categorias.map((categoria, index) => <option key={`${categoria.name}-${index}`} value={categoria.name}>{categoria.name}</option>)}
+                      {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.name}</option>)}
                     </select>
                   ) : (
                     <input
@@ -116,8 +126,8 @@ function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose
               ))}
               {erro && <p className="admin-form-error" role="alert">{erro}</p>}
               <div className="admin-modal-actions">
-                <button type="button" className="admin-button admin-button-secondary" onClick={onClose}>Cancelar</button>
-                <button type="submit" className="admin-button admin-button-primary">Salvar</button>
+                <button type="button" className="admin-button admin-button-secondary" onClick={onClose} disabled={salvando}>Cancelar</button>
+                <button type="submit" className="admin-button admin-button-primary" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</button>
               </div>
             </form>
           </>
@@ -127,19 +137,20 @@ function AdminModal({ dialog, collections, produtos, categorias, onSave, onClose
               <div>
                 <h2 id="admin-modal-title">Excluir {configuracoes[dialog.tipo].singular}?</h2>
               </div>
-              <button type="button" className="admin-modal-close" onClick={onClose} aria-label="Fechar">×</button>
+              <button type="button" className="admin-modal-close" onClick={onClose} aria-label="Fechar" disabled={salvando}>×</button>
             </div>
             <p className="admin-delete-copy">
               {categoryInUse
                 ? 'Não é possível excluir esta categoria enquanto houver produtos associados. Edite esses produtos e escolha outra categoria primeiro.'
                 : lastCategory
                   ? 'A loja precisa ter ao menos uma categoria para organizar os produtos.'
-                : 'Esta ação remove o item da vitrine durante esta demonstração.'}
+                : 'Esta ação exclui o item do Firestore permanentemente.'}
             </p>
             <div className="admin-modal-actions">
-              <button type="button" className="admin-button admin-button-secondary" onClick={onClose}>Cancelar</button>
-              {!categoryInUse && !lastCategory && <button type="button" className="admin-button admin-button-danger" onClick={deleteItem}>Sim, excluir</button>}
+              <button type="button" className="admin-button admin-button-secondary" onClick={onClose} disabled={salvando}>Cancelar</button>
+              {!categoryInUse && !lastCategory && <button type="button" className="admin-button admin-button-danger" onClick={deleteItem} disabled={salvando}>{salvando ? 'Excluindo...' : 'Sim, excluir'}</button>}
             </div>
+            {erro && <p className="admin-form-error" role="alert">{erro}</p>}
           </>
         )}
       </section>

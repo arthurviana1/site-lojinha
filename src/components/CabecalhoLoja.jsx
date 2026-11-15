@@ -25,7 +25,9 @@ export default function CabecalhoLoja({ categorias, category, activeNav, onHome,
       </nav>
       <div className="header-actions d-flex align-items-center">
         {adminMode && <button className="admin-header-logout btn" type="button" onClick={onLogout}>Sair</button>}
-        <button className="cart-link btn" type="button" onClick={onOpenCart} aria-label="Carrinho" title="Carrinho"><Imagem src={iconeCarrinho} alt="" label="Carrinho" className="cart-icon" /></button>
+        <button className="cart-link btn" type="button" onClick={onOpenCart} aria-label="Carrinho" title="Carrinho">
+          <Imagem src={iconeCarrinho} alt="" label="Carrinho" className="cart-icon" />
+        </button>
         <button className="header-link account-link btn" type="button" onClick={onOpenAccount} aria-label="Minha conta" title="Minha conta">
           <Imagem src={iconePerfil} alt="" label="Perfil" className="account-icon" />
         </button>
