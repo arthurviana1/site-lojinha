@@ -111,7 +111,7 @@ function AdminModal({ dialog, collections, onSave, onDelete, onClose }) {
                       onChange={(event) => setDraft({ ...draft, [campo.name]: event.target.value })}
                     >
                       <option value="" disabled>Selecione uma categoria</option>
-                      {categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.name}</option>)}
+                      {collections.categoria.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.name}</option>)}
                     </select>
                   ) : (
                     <input
