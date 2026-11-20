@@ -12,9 +12,9 @@ export default function PaginaProduto({ produto, onBack, adminMode = false, onEd
   const [quantidade, setQuantidade] = useState('1')
   const [mensagemCarrinho, setMensagemCarrinho] = useState('')
 
-  function adicionarAoCarrinho() {
-    onAddToCart(produto.id, Number(quantidade))
-    setMensagemCarrinho('Adicionado ao carrinho.')
+  async function adicionarAoCarrinho() {
+    const adicionado = await onAddToCart(produto.id, Number(quantidade))
+    setMensagemCarrinho(adicionado ? 'Adicionado ao carrinho.' : 'Não foi possível adicionar ao carrinho.')
   }
 
   return (

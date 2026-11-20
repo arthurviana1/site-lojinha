@@ -22,6 +22,7 @@ import SecaoProdutos from './components/SecaoProdutos.jsx'
 import { auth, db } from './firebase.js'
 import { firebaseErrorMessage } from './firebaseErrorMessage.js'
 import { carregarCatalogo, excluirItemCatalogo, salvarItemCatalogo } from './catalogoFirestore.js'
+import { carregarCarrinhoDoUsuario, salvarCarrinhoDoUsuario } from './carrinhoFirestore.js'
 import './App.css'
 
 const categoriasAdicionais = [{ name: 'Mais vendidos' }]
@@ -30,10 +31,26 @@ const CART_STORAGE_KEY = 'lojinha:carrinho'
 function carregarCarrinhoInicial() {
   try {
     const itens = JSON.parse(window.localStorage.getItem(CART_STORAGE_KEY) || '[]')
-    return Array.isArray(itens) ? itens : []
+    return normalizarCarrinho(itens)
   } catch {
     return []
   }
+}
+
+function normalizarCarrinho(itens) {
+  if (!Array.isArray(itens)) return []
+
+  const quantidadesPorId = new Map()
+  itens.forEach((item) => {
+    if (typeof item?.id !== 'string' || !Number.isSafeInteger(item.quantidade) || item.quantidade < 1) return
+    quantidadesPorId.set(item.id, Math.min(99, (quantidadesPorId.get(item.id) || 0) + item.quantidade))
+  })
+
+  return Array.from(quantidadesPorId, ([id, quantidade]) => ({ id, quantidade }))
+}
+
+function mesclarCarrinhos(carrinhoSalvo, carrinhoVisitante) {
+  return normalizarCarrinho([...carrinhoSalvo, ...carrinhoVisitante])
 }
 
 function EstadoCatalogo({ erro }) {
@@ -129,6 +146,7 @@ function Loja() {
   const [adminDialog, setAdminDialog] = useState(null)
   const adminDialogSequence = useRef(0)
   const [carrinho, setCarrinho] = useState(carregarCarrinhoInicial)
+  const [carrinhoCarregando, setCarrinhoCarregando] = useState(true)
   const [erroCarrinho, setErroCarrinho] = useState('')
   const filteredProducts = produtos.filter((product) => product.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')))
   const idsProdutos = new Set(produtos.map((produto) => produto.id))
@@ -180,13 +198,23 @@ function Loja() {
     }
   }, [])
 
-  function atualizarCarrinho(itens) {
+  async function atualizarCarrinho(itens) {
     setCarrinho(itens)
+    const uid = auth.currentUser?.uid
     try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(itens))
+      if (uid) {
+        await salvarCarrinhoDoUsuario(uid, itens)
+        window.localStorage.removeItem(CART_STORAGE_KEY)
+      } else {
+        window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(itens))
+      }
       setErroCarrinho('')
+      return true
     } catch {
-      setErroCarrinho('Não foi possível salvar o carrinho neste navegador.')
+      setErroCarrinho(uid
+        ? 'Não foi possível salvar seu carrinho na conta. Verifique as permissões do Firestore.'
+        : 'Não foi possível salvar o carrinho neste navegador.')
+      return false
     }
   }
 
@@ -198,11 +226,15 @@ function Loja() {
       if (!firebaseUser) {
         setUsuario(null)
         setUsuarioAdmin(false)
+        setCarrinho(carregarCarrinhoInicial())
+        setErroCarrinho('')
+        setCarrinhoCarregando(false)
         setAuthCarregando(false)
         return
       }
 
       setAuthCarregando(true)
+      setCarrinhoCarregando(true)
       try {
         const [profileSnapshot, adminSnapshot] = await Promise.all([
           getDoc(doc(db, 'usuarios', firebaseUser.uid)),
@@ -231,8 +263,41 @@ function Loja() {
           nascimento: '',
         })
         setErroSessao(firebaseErrorMessage(error, 'Não foi possível verificar sua conta e carregar os dados do perfil.'))
-      } finally {
-        if (currentRequest === requestId) setAuthCarregando(false)
+      }
+
+      if (currentRequest === requestId) {
+        let carrinhoSalvo
+        try {
+          carrinhoSalvo = normalizarCarrinho(await carregarCarrinhoDoUsuario(firebaseUser.uid))
+        } catch {
+          if (currentRequest !== requestId) return
+          setCarrinho(carregarCarrinhoInicial())
+          setErroCarrinho('Não foi possível carregar seu carrinho. Verifique as permissões do Firestore.')
+        }
+
+        if (currentRequest !== requestId) return
+
+        if (carrinhoSalvo) {
+          const carrinhoVisitante = carregarCarrinhoInicial()
+          const carrinhoMesclado = mesclarCarrinhos(carrinhoSalvo, carrinhoVisitante)
+          setCarrinho(carrinhoMesclado)
+          try {
+            if (carrinhoVisitante.length) {
+              await salvarCarrinhoDoUsuario(firebaseUser.uid, carrinhoMesclado)
+              window.localStorage.removeItem(CART_STORAGE_KEY)
+            }
+            if (currentRequest === requestId) setErroCarrinho('')
+          } catch {
+            if (currentRequest === requestId) {
+              setErroCarrinho('Não foi possível mesclar o carrinho. Verifique as permissões do Firestore.')
+            }
+          }
+        }
+
+        if (currentRequest === requestId) {
+          setCarrinhoCarregando(false)
+          setAuthCarregando(false)
+        }
       }
     })
 
@@ -279,15 +344,20 @@ function Loja() {
     navigate(caminhoLoja('/carrinho'))
   }
 
-  function adicionarAoCarrinho(id, quantidade) {
+  async function adicionarAoCarrinho(id, quantidade) {
+    if (carrinhoCarregando) {
+      setErroCarrinho('Aguarde o carregamento do carrinho e tente novamente.')
+      return false
+    }
+
     if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 99) {
       setErroCarrinho('Informe uma quantidade válida para adicionar ao carrinho.')
-      return
+      return false
     }
 
     if (!produtos.some((produto) => produto.id === id)) {
       setErroCarrinho('Esse produto não está mais disponível no catálogo.')
-      return
+      return false
     }
 
     const itemExistente = carrinhoAtivo.find((item) => item.id === id)
@@ -296,16 +366,16 @@ function Loja() {
         ? { ...item, quantidade: Math.min(99, item.quantidade + quantidade) }
         : item)
       : [...carrinhoAtivo, { id, quantidade }]
-    atualizarCarrinho(novosItens)
+    return atualizarCarrinho(novosItens)
   }
 
-  function alterarQuantidadeCarrinho(id, quantidade) {
+  async function alterarQuantidadeCarrinho(id, quantidade) {
     if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 99) return
-    atualizarCarrinho(carrinhoAtivo.map((item) => item.id === id ? { ...item, quantidade } : item))
+    await atualizarCarrinho(carrinhoAtivo.map((item) => item.id === id ? { ...item, quantidade } : item))
   }
 
-  function removerDoCarrinho(id) {
-    atualizarCarrinho(carrinhoAtivo.filter((item) => item.id !== id))
+  async function removerDoCarrinho(id) {
+    await atualizarCarrinho(carrinhoAtivo.filter((item) => item.id !== id))
   }
 
   async function login(email, senha) {
@@ -502,7 +572,7 @@ function Loja() {
         ))} />
         <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
-        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />)} />
+        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />)} />
         <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>)} />
         <Route path="/admin/impressao/formulario" element={protegerRotaAdmin(<main className="store-main"><FormularioImpressao /></main>)} />
         <Route path="/" element={catalogoCarregando || erroCatalogo ? <EstadoCatalogo erro={erroCatalogo} /> : (
@@ -518,7 +588,7 @@ function Loja() {
         <Route path="/cadastro" element={<PaginaCadastro authCarregando={authCarregando} onHome={goHome} onCreateAccount={createAccount} />} />
         <Route path="/recuperar-senha" element={<PaginaRecuperacao onHome={goHome} onBackToLogin={() => navigate('/login')} onRecover={recoverPassword} />} />
         <Route path="/conta" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuarioAdmin ? <Navigate to="/admin" replace /> : usuario ? <main className="store-main"><PaginaConta usuario={usuario} onLogout={logout} onSave={saveAccount} /></main> : <Navigate to="/login" replace />} />
-        <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />} />
+        <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />} />
         <Route path="/impressao" element={<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>} />
         <Route path="/impressao/formulario" element={<main className="store-main"><FormularioImpressao /></main>} />
         <Route path="/admin/*" element={protegerRotaAdmin(<Navigate to="/admin" replace />)} />
