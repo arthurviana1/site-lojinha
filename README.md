@@ -16,3 +16,24 @@ O carrinho de uma conta é salvo no Firestore e pode ser carregado em outros dis
 npm install
 npm run dev
 ```
+
+### Formulário de impressão e API de e-mail
+
+O formulário envia os dados como `multipart/form-data`. A API gera um PDF com as respostas e envia esse PDF e cada arquivo selecionado como anexos separados no mesmo e-mail.
+
+Em um terminal, configure e inicie a API (Node.js 20.6 ou superior):
+
+```bash
+cd api-formulario
+npm install
+```
+
+Copie `api-formulario/.env.example` para `api-formulario/.env` e configure as credenciais SMTP e o destinatário (`EMAIL_TO`). Em outro terminal, inicie o site:
+
+```bash
+npm run dev
+```
+
+O formulário usa `http://localhost:3000/api/formulario` por padrão. Para outra URL, defina `VITE_API_URL` no `.env` da raiz do projeto e configure `ORIGENS_PERMITIDAS` na API para incluir a origem do site. Reinicie o Vite depois de alterar essa variável.
+
+Os arquivos anexados são limitados a 5 por envio, 10 MB por arquivo e 18 MB no total. Os PDFs ficam salvos em `api-formulario/respostas/`; configure armazenamento persistente e uma política de retenção antes de publicar.

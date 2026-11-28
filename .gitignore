@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+api-formulario/.env
+api-formulario/respostas/
 
 # Editor directories and files
 .vscode/*
