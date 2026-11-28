@@ -3,7 +3,7 @@ import iconeCarrinho from '../assets/icones/icone-carrinho.png'
 import iconePerfil from '../assets/icones/icone-perfil.png'
 import Imagem from './Imagem.jsx'
 
-export default function CabecalhoLoja({ categorias, category, activeNav, onHome, onOpenProducts, onOpenPrint, onOpenAccount, onOpenCart, onCategoryChange, onSearchSubmit, search, setSearch, adminMode = false, onLogout }) {
+export default function CabecalhoLoja({ categorias, category, activeNav, onHome, onOpenProducts, onOpenPrint, onOpenOrders, onOpenAccount, onOpenCart, onCategoryChange, onSearchSubmit, search, setSearch, adminMode = false, onLogout }) {
   return (
     <header className="site-header container-fluid d-flex align-items-center">
       <a className="brand flex-shrink-0" href="#inicio" onClick={(event) => { event.preventDefault(); onHome() }} aria-label="Lojinha a Graciosa, página inicial">
@@ -22,6 +22,7 @@ export default function CabecalhoLoja({ categorias, category, activeNav, onHome,
       <nav className="main-nav nav" aria-label="Navegação principal">
         <a className={`nav-link ${activeNav === 'produtos' ? 'nav-current' : ''}`} href="#produtos" aria-current={activeNav === 'produtos' ? 'location' : undefined} onClick={(event) => { event.preventDefault(); onOpenProducts() }}>Produtos</a>
         <a className={`nav-link ${activeNav === 'impressao' ? 'nav-current' : ''}`} href="#impressao" aria-current={activeNav === 'impressao' ? 'location' : undefined} onClick={(event) => { event.preventDefault(); onOpenPrint() }}>Impressão</a>
+        {adminMode && <button className="nav-link admin-orders-link" type="button" onClick={onOpenOrders}>Pedidos</button>}
       </nav>
       <div className="header-actions d-flex align-items-center">
         {adminMode && <button className="admin-header-logout btn" type="button" onClick={onLogout}>Sair</button>}

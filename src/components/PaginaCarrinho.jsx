@@ -10,6 +10,7 @@ export default function PaginaCarrinho({
   onChangeQuantity,
   onRemove,
   onContinueShopping,
+  onCheckout,
 }) {
   const quantidadeTotal = itens.reduce((total, item) => total + item.quantidade, 0)
   const precoTotal = itens.reduce((total, item) => total + item.priceCentavos * item.quantidade, 0)
@@ -85,6 +86,7 @@ export default function PaginaCarrinho({
           <div className="cart-summary">
             <strong>Total: {formatarPreco(precoTotal / 100)}</strong>
             <button className="btn btn-outline-primary" type="button" onClick={onContinueShopping}>Continuar comprando</button>
+            <button className="btn btn-primary" type="button" onClick={onCheckout}>Finalizar pedido</button>
           </div>
         </>
       )}

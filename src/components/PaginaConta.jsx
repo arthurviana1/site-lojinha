@@ -2,7 +2,7 @@ import { useState } from 'react'
 import iconePerfil from '../assets/icones/icone-perfil.png'
 import Imagem from './Imagem.jsx'
 
-export default function PaginaConta({ usuario, onLogout, onSave }) {
+export default function PaginaConta({ usuario, onLogout, onSave, onOpenOrders }) {
   const [dados, setDados] = useState(usuario)
   const [salvo, setSalvo] = useState(false)
   const [erro, setErro] = useState('')
@@ -44,6 +44,7 @@ export default function PaginaConta({ usuario, onLogout, onSave }) {
         </div>
         <div className="account-menu">
           <div className="account-menu-active"><span aria-hidden="true">◎</span> Informações do usuário</div>
+          <button type="button" onClick={onOpenOrders}>Meus pedidos</button>
           <a href="#contato">Suporte</a>
           <button type="button" onClick={onLogout}>Sair</button>
         </div>

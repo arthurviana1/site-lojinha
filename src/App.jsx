@@ -8,6 +8,8 @@ import CabecalhoLoja from './components/CabecalhoLoja.jsx'
 import PaginaCategoria from './components/PaginaCategoria.jsx'
 import PaginaCadastro from './components/PaginaCadastro.jsx'
 import PaginaCarrinho from './components/PaginaCarrinho.jsx'
+import PaginaFinalizarPedido from './components/PaginaFinalizarPedido.jsx'
+import PaginaPedidos from './components/PaginaPedidos.jsx'
 import PaginaConta from './components/PaginaConta.jsx'
 import FormularioImpressao from './components/FormularioImpressao.jsx'
 import PaginaImpressao from './components/PaginaImpressao.jsx'
@@ -23,6 +25,7 @@ import { auth, db } from './firebase.js'
 import { firebaseErrorMessage } from './firebaseErrorMessage.js'
 import { carregarCatalogo, excluirItemCatalogo, salvarItemCatalogo } from './catalogoFirestore.js'
 import { carregarCarrinhoDoUsuario, salvarCarrinhoDoUsuario } from './carrinhoFirestore.js'
+import { criarPedido } from './pedidosFirestore.js'
 import './App.css'
 
 const categoriasAdicionais = [{ name: 'Mais vendidos' }]
@@ -333,7 +336,7 @@ function Loja() {
   }
 
   function openRegistration() {
-    navigate('/cadastro')
+    navigate('/cadastro', { state: location.state })
   }
 
   function openRecovery() {
@@ -342,6 +345,47 @@ function Loja() {
 
   function openCart() {
     navigate(caminhoLoja('/carrinho'))
+  }
+
+  function openOrders() {
+    navigate(paginaAdmin ? '/admin/pedidos' : '/pedidos')
+  }
+
+  function iniciarFinalizacaoPedido() {
+    if (!usuario || !auth.currentUser) {
+      navigate('/login', { state: { returnTo: '/finalizar-pedido' } })
+      return
+    }
+
+    navigate('/finalizar-pedido')
+  }
+
+  async function finalizarPedido(dados) {
+    const firebaseUser = auth.currentUser
+    if (!firebaseUser) throw new Error('Entre na sua conta para finalizar o pedido.')
+    if (!itensCarrinho.length) throw new Error('Seu carrinho está vazio.')
+
+    const pedido = await criarPedido({
+      uid: firebaseUser.uid,
+      nome: dados.nome,
+      telefone: dados.telefone,
+      itens: itensCarrinho,
+      modalidade: dados.modalidade,
+      endereco: dados.endereco,
+    })
+
+    setCarrinho([])
+    let carrinhoNaoLimpo = false
+    try {
+      await salvarCarrinhoDoUsuario(firebaseUser.uid, [])
+      window.localStorage.removeItem(CART_STORAGE_KEY)
+      setErroCarrinho('')
+    } catch {
+      carrinhoNaoLimpo = true
+      setErroCarrinho('O pedido foi criado, mas não foi possível limpar o carrinho salvo.')
+    }
+
+    navigate('/pedidos', { state: { pedidoCriado: pedido.protocolo, carrinhoNaoLimpo } })
   }
 
   async function adicionarAoCarrinho(id, quantidade) {
@@ -387,7 +431,7 @@ function Loja() {
       const adminSnapshot = await getDoc(doc(db, 'admins', credential.user.uid))
       const isAdmin = adminSnapshot.exists()
       setUsuarioAdmin(isAdmin)
-      navigate(isAdmin ? '/admin' : '/conta')
+      navigate(location.state?.returnTo || (isAdmin ? '/admin' : '/conta'))
     } catch (error) {
       if (credential?.user) {
         try {
@@ -417,7 +461,7 @@ function Loja() {
       setUsuario({ ...profile, uid: credential.user.uid, email: credential.user.email })
       setUsuarioAdmin(false)
       setAuthCarregando(false)
-      navigate('/conta')
+      navigate(location.state?.returnTo || '/conta')
     } catch (error) {
       if (credential?.user) {
         try {
@@ -548,6 +592,7 @@ function Loja() {
           onHome={goHome}
           onOpenProducts={openProductCatalog}
           onOpenPrint={openPrinting}
+          onOpenOrders={openOrders}
           onOpenAccount={openAccount}
           onOpenCart={openCart}
           adminMode={paginaAdmin && usuarioAdmin}
@@ -572,7 +617,8 @@ function Loja() {
         ))} />
         <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
-        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />)} />
+        <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />)} />
+        <Route path="/admin/pedidos" element={protegerRotaAdmin(<PaginaPedidos key={usuario?.uid} uid={usuario?.uid} adminMode />)} />
         <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>)} />
         <Route path="/admin/impressao/formulario" element={protegerRotaAdmin(<main className="store-main"><FormularioImpressao /></main>)} />
         <Route path="/" element={catalogoCarregando || erroCatalogo ? <EstadoCatalogo erro={erroCatalogo} /> : (
@@ -587,8 +633,10 @@ function Loja() {
         <Route path="/login" element={<PaginaLogin authCarregando={authCarregando} onLogin={login} onHome={goHome} onRegister={openRegistration} onRecover={openRecovery} />} />
         <Route path="/cadastro" element={<PaginaCadastro authCarregando={authCarregando} onHome={goHome} onCreateAccount={createAccount} />} />
         <Route path="/recuperar-senha" element={<PaginaRecuperacao onHome={goHome} onBackToLogin={() => navigate('/login')} onRecover={recoverPassword} />} />
-        <Route path="/conta" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuarioAdmin ? <Navigate to="/admin" replace /> : usuario ? <main className="store-main"><PaginaConta usuario={usuario} onLogout={logout} onSave={saveAccount} /></main> : <Navigate to="/login" replace />} />
-        <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} />} />
+        <Route path="/conta" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuarioAdmin ? <Navigate to="/admin" replace /> : usuario ? <main className="store-main"><PaginaConta usuario={usuario} onLogout={logout} onSave={saveAccount} onOpenOrders={openOrders} /></main> : <Navigate to="/login" replace />} />
+        <Route path="/pedidos" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuario ? <PaginaPedidos key={usuario.uid} uid={usuario.uid} /> : <Navigate to="/login" state={{ returnTo: '/pedidos' }} replace />} />
+        <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />} />
+        <Route path="/finalizar-pedido" element={authCarregando ? <main className="store-main"><p className="p-4">Verificando sua conta...</p></main> : usuario ? <PaginaFinalizarPedido usuario={usuario} itens={itensCarrinho} onFinalize={finalizarPedido} onBack={openCart} /> : <Navigate to="/login" state={{ returnTo: '/finalizar-pedido' }} replace />} />
         <Route path="/impressao" element={<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>} />
         <Route path="/impressao/formulario" element={<main className="store-main"><FormularioImpressao /></main>} />
         <Route path="/admin/*" element={protegerRotaAdmin(<Navigate to="/admin" replace />)} />

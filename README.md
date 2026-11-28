@@ -8,7 +8,9 @@ A interface foi construída com React e Vite, com estilos e componentes do Boots
 
 ## Escopo atual
 
-O carrinho de uma conta é salvo no Firestore e pode ser carregado em outros dispositivos; o carrinho de visitante fica apenas neste navegador. Ao entrar na conta, os dois carrinhos são mesclados. O formulário de impressão é apenas demonstrativo, e o projeto ainda não processa pagamentos, pedidos ou entregas.
+O carrinho de uma conta é salvo no Firestore e pode ser carregado em outros dispositivos; o carrinho de visitante fica apenas neste navegador. Ao entrar na conta, os dois carrinhos são mesclados. O formulário de impressão é apenas demonstrativo, e o site não processa pagamentos.
+
+Usuários autenticados podem registrar pedidos para retirada gratuita na loja ou entrega por uma taxa fixa de R$ 10,00. Cada pedido recebe um protocolo e pode ser acompanhado pelo cliente; a administração atualiza seu andamento. O pagamento é combinado no recebimento ou na retirada, fora do site.
 
 ## Executar localmente
 
