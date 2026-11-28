@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import CabecalhoAcesso from './CabecalhoAcesso.jsx'
+import CampoSenha from './CampoSenha.jsx'
 
 export default function PaginaLogin({ onLogin, onHome, onRegister, onRecover, authCarregando = false }) {
   const [email, setEmail] = useState('')
@@ -32,7 +33,7 @@ export default function PaginaLogin({ onLogin, onHome, onRegister, onRecover, au
             <label htmlFor="login-password">Senha</label>
             <button type="button" onClick={onRecover}>Esqueceu senha?</button>
           </div>
-          <input id="login-password" className="form-control" type="password" autoComplete="current-password" value={senha} onChange={(event) => setSenha(event.target.value)} required />
+          <CampoSenha id="login-password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete="current-password" />
           {erro && <p className="login-error" role="alert">{erro}</p>}
           <button className="login-submit btn btn-primary" type="submit" disabled={enviando || authCarregando}>{enviando ? 'Entrando...' : authCarregando ? 'Verificando sessão...' : 'Continuar'}</button>
           <p className="login-register-prompt">Não possui cadastro?</p>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import CabecalhoAcesso from './CabecalhoAcesso.jsx'
+import CampoSenha from './CampoSenha.jsx'
 
 const valoresIniciais = {
   nome: '',
@@ -65,16 +66,26 @@ export default function PaginaCadastro({ onHome, onCreateAccount, authCarregando
             {camposCadastro.map(({ id, name, label, type = 'text', autoComplete }) => (
               <div key={id}>
                 <label htmlFor={id}>{label}</label>
-                <input
-                  id={id}
-                  className="form-control"
-                  name={name}
-                  type={type}
-                  value={campos[name]}
-                  onChange={atualizarCampo}
-                  autoComplete={autoComplete}
-                  required
-                />
+                {type === 'password' ? (
+                  <CampoSenha
+                    id={id}
+                    name={name}
+                    value={campos[name]}
+                    onChange={atualizarCampo}
+                    autoComplete={autoComplete}
+                  />
+                ) : (
+                  <input
+                    id={id}
+                    className="form-control"
+                    name={name}
+                    type={type}
+                    value={campos[name]}
+                    onChange={atualizarCampo}
+                    autoComplete={autoComplete}
+                    required
+                  />
+                )}
               </div>
             ))}
           </div>

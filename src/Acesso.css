@@ -76,6 +76,52 @@
   font-size: 12px;
 }
 
+.password-input {
+  position: relative;
+}
+
+.password-input .form-control {
+  padding-right: 32px;
+}
+
+.login-form .password-input {
+  margin-bottom: 20px;
+}
+
+.login-form .password-input .form-control {
+  margin-bottom: 0;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  place-items: center;
+  color: #6b6f75;
+  background: transparent;
+  border: 0;
+  transform: translateY(-50%);
+}
+
+.password-visibility-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid #0785a4;
+  outline-offset: 1px;
+}
+
 .login-password-heading {
   display: flex;
   align-items: center;

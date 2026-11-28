@@ -12,7 +12,6 @@ import PaginaFinalizarPedido from './components/PaginaFinalizarPedido.jsx'
 import PaginaPedidos from './components/PaginaPedidos.jsx'
 import PaginaConta from './components/PaginaConta.jsx'
 import FormularioImpressao from './components/FormularioImpressao.jsx'
-import PaginaImpressao from './components/PaginaImpressao.jsx'
 import PaginaLogin from './components/PaginaLogin.jsx'
 import PaginaRecuperacao from './components/PaginaRecuperacao.jsx'
 import PaginaProduto from './components/PaginaProduto.jsx'
@@ -325,10 +324,6 @@ function Loja() {
   }
 
   function openPrinting() {
-    navigate(caminhoLoja('/impressao'))
-  }
-
-  function openPrintForm() {
     navigate(caminhoLoja('/impressao/formulario'))
   }
 
@@ -648,7 +643,7 @@ function Loja() {
         <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} onBuyNow={comprarAgora} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />)} />
         <Route path="/admin/pedidos" element={protegerRotaAdmin(<PaginaPedidos key={usuario?.uid} uid={usuario?.uid} adminMode />)} />
-        <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>)} />
+        <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><FormularioImpressao /></main>)} />
         <Route path="/admin/impressao/formulario" element={protegerRotaAdmin(<main className="store-main"><FormularioImpressao /></main>)} />
         <Route path="/" element={catalogoCarregando || erroCatalogo ? <EstadoCatalogo erro={erroCatalogo} /> : (
           <main className="store-main">
@@ -666,7 +661,7 @@ function Loja() {
         <Route path="/pedidos" element={authCarregando ? <main className="store-main"><p className="p-4">Carregando sua conta...</p></main> : usuario ? <PaginaPedidos key={usuario.uid} uid={usuario.uid} /> : <Navigate to="/login" state={{ returnTo: '/pedidos' }} replace />} />
         <Route path="/carrinho" element={<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />} />
         <Route path="/finalizar-pedido" element={authCarregando ? <main className="store-main"><p className="p-4">Verificando sua conta...</p></main> : usuario ? <PaginaFinalizarPedido usuario={usuario} itens={itensCarrinho} onFinalize={finalizarPedido} onBack={openCart} /> : <Navigate to="/login" state={{ returnTo: '/finalizar-pedido' }} replace />} />
-        <Route path="/impressao" element={<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>} />
+        <Route path="/impressao" element={<main className="store-main"><FormularioImpressao /></main>} />
         <Route path="/impressao/formulario" element={<main className="store-main"><FormularioImpressao /></main>} />
         <Route path="/admin/*" element={protegerRotaAdmin(<Navigate to="/admin" replace />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
