@@ -106,7 +106,7 @@ function RotaCategoria({ categorias, categoriasGerenciaveis, produtos, adminMode
   )
 }
 
-function RotaProduto({ produtos, adminMode, onOpenAdmin, onAddToCart, catalogoCarregando, erroCatalogo }) {
+function RotaProduto({ produtos, adminMode, onOpenAdmin, onAddToCart, onBuyNow, catalogoCarregando, erroCatalogo }) {
   const navigate = useNavigate()
   const { idProduto } = useParams()
   if (catalogoCarregando || erroCatalogo) return <EstadoCatalogo erro={erroCatalogo} />
@@ -126,6 +126,7 @@ function RotaProduto({ produtos, adminMode, onOpenAdmin, onAddToCart, catalogoCa
         onEdit={() => onOpenAdmin('produto', produtos.indexOf(produto))}
         onDelete={() => onOpenAdmin('produto', produtos.indexOf(produto), 'delete')}
         onAddToCart={onAddToCart}
+        onBuyNow={onBuyNow}
       />
     </main>
   )
@@ -399,22 +400,50 @@ function Loja() {
       return false
     }
 
-    if (!produtos.some((produto) => produto.id === id)) {
+    const produto = produtos.find((item) => item.id === id)
+    if (!produto) {
       setErroCarrinho('Esse produto não está mais disponível no catálogo.')
       return false
     }
 
     const itemExistente = carrinhoAtivo.find((item) => item.id === id)
+    if (!Number.isSafeInteger(produto.estoque)) {
+      setErroCarrinho(`O estoque de "${produto.name}" ainda não foi cadastrado.`)
+      return false
+    }
+    if ((itemExistente?.quantidade || 0) + quantidade > produto.estoque) {
+      setErroCarrinho(`Estoque insuficiente para "${produto.name}". Disponível: ${produto.estoque}.`)
+      return false
+    }
+    if (itemExistente && itemExistente.quantidade + quantidade > 99) {
+      setErroCarrinho('A quantidade máxima por produto é 99 unidades.')
+      return false
+    }
+
     const novosItens = itemExistente
       ? carrinhoAtivo.map((item) => item.id === id
-        ? { ...item, quantidade: Math.min(99, item.quantidade + quantidade) }
+        ? { ...item, quantidade: item.quantidade + quantidade }
         : item)
       : [...carrinhoAtivo, { id, quantidade }]
     return atualizarCarrinho(novosItens)
   }
 
+  async function comprarAgora(id, quantidade) {
+    const adicionado = await adicionarAoCarrinho(id, quantidade)
+    if (!adicionado) return false
+    iniciarFinalizacaoPedido()
+    return true
+  }
+
   async function alterarQuantidadeCarrinho(id, quantidade) {
     if (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 99) return
+    const atual = carrinhoAtivo.find((item) => item.id === id)
+    const produto = produtos.find((item) => item.id === id)
+    if (!atual || !produto) return
+    if (quantidade > atual.quantidade && (!Number.isSafeInteger(produto.estoque) || quantidade > produto.estoque)) {
+      setErroCarrinho(`Estoque insuficiente para "${produto.name}". Disponível: ${produto.estoque ?? 0}.`)
+      return
+    }
     await atualizarCarrinho(carrinhoAtivo.map((item) => item.id === id ? { ...item, quantidade } : item))
   }
 
@@ -616,7 +645,7 @@ function Loja() {
           </main>
         ))} />
         <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
-        <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
+        <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} onBuyNow={comprarAgora} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />)} />
         <Route path="/admin/pedidos" element={protegerRotaAdmin(<PaginaPedidos key={usuario?.uid} uid={usuario?.uid} adminMode />)} />
         <Route path="/admin/impressao" element={protegerRotaAdmin(<main className="store-main"><PaginaImpressao onRequest={openPrintForm} /></main>)} />
@@ -629,7 +658,7 @@ function Loja() {
           </main>
         )} />
         <Route path="/categoria/:nomeCategoria" element={<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
-        <Route path="/produto/:idProduto" element={<RotaProduto produtos={produtos} onAddToCart={adicionarAoCarrinho} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
+        <Route path="/produto/:idProduto" element={<RotaProduto produtos={produtos} onAddToCart={adicionarAoCarrinho} onBuyNow={comprarAgora} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
         <Route path="/login" element={<PaginaLogin authCarregando={authCarregando} onLogin={login} onHome={goHome} onRegister={openRegistration} onRecover={openRecovery} />} />
         <Route path="/cadastro" element={<PaginaCadastro authCarregando={authCarregando} onHome={goHome} onCreateAccount={createAccount} />} />
         <Route path="/recuperar-senha" element={<PaginaRecuperacao onHome={goHome} onBackToLogin={() => navigate('/login')} onRecover={recoverPassword} />} />

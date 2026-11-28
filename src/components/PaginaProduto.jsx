@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Imagem from './Imagem.jsx'
 import AdminIconButton from './AdminIconButton.jsx'
 
-export default function PaginaProduto({ produto, onBack, adminMode = false, onEdit, onDelete, onAddToCart }) {
+export default function PaginaProduto({ produto, onBack, adminMode = false, onEdit, onDelete, onAddToCart, onBuyNow }) {
   const imagens = produto.gallery ?? [produto.image]
   const especificacoes = produto.specifications ?? [
     `Categoria: ${produto.category}`,
@@ -11,10 +11,17 @@ export default function PaginaProduto({ produto, onBack, adminMode = false, onEd
   const [imagemSelecionada, setImagemSelecionada] = useState(imagens[0])
   const [quantidade, setQuantidade] = useState('1')
   const [mensagemCarrinho, setMensagemCarrinho] = useState('')
+  const estoqueIndisponivel = !Number.isSafeInteger(produto.estoque) || produto.estoque <= 0
+  const quantidadeMaxima = estoqueIndisponivel ? 0 : Math.min(5, produto.estoque)
 
   async function adicionarAoCarrinho() {
     const adicionado = await onAddToCart(produto.id, Number(quantidade))
     setMensagemCarrinho(adicionado ? 'Adicionado ao carrinho.' : 'Não foi possível adicionar ao carrinho.')
+  }
+
+  async function comprarAgora() {
+    const prontoParaFinalizar = await onBuyNow(produto.id, Number(quantidade))
+    if (!prontoParaFinalizar) setMensagemCarrinho('Não foi possível iniciar o pedido.')
   }
 
   return (
@@ -61,13 +68,21 @@ export default function PaginaProduto({ produto, onBack, adminMode = false, onEd
           <p className="delivery-estimate">Entrega prevista após a confirmação do pedido.</p>
           <p className="delivery-estimate">Consulte as opções disponíveis para seu endereço.</p>
           <strong className="detail-price">{produto.price}</strong>
-          <p className="stock-status">Estoque: disponível</p>
+          <p className="stock-status">
+            {produto.estoque === null
+              ? 'Estoque não cadastrado'
+              : produto.estoque === 0
+                ? 'Sem estoque'
+                : `Estoque: ${produto.estoque} ${produto.estoque === 1 ? 'unidade' : 'unidades'}`}
+          </p>
           <label htmlFor="quantity">Quantidade:</label>
-          <select className="form-select form-select-sm" id="quantity" value={quantidade} onChange={(event) => setQuantidade(event.target.value)}>
-            {[1, 2, 3, 4, 5].map((quantidade) => <option key={quantidade}>{quantidade}</option>)}
+          <select className="form-select form-select-sm" id="quantity" value={quantidade} disabled={estoqueIndisponivel} onChange={(event) => setQuantidade(event.target.value)}>
+            {quantidadeMaxima
+              ? Array.from({ length: quantidadeMaxima }, (_, indice) => indice + 1).map((opcao) => <option key={opcao}>{opcao}</option>)
+              : <option value="1">Indisponível</option>}
           </select>
-          <button className="buy-now btn btn-primary" type="button" disabled>Comprar agora</button>
-          <button className="add-to-cart btn btn-outline-primary" type="button" onClick={adicionarAoCarrinho}>Adicionar ao carrinho</button>
+          <button className="buy-now btn btn-primary" type="button" onClick={comprarAgora} disabled={estoqueIndisponivel}>Comprar agora</button>
+          <button className="add-to-cart btn btn-outline-primary" type="button" onClick={adicionarAoCarrinho} disabled={estoqueIndisponivel}>Adicionar ao carrinho</button>
           {mensagemCarrinho && <p className="cart-add-confirmation" role="status">{mensagemCarrinho}</p>}
         </aside>
       </section>

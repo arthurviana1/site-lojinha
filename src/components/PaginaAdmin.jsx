@@ -22,6 +22,7 @@ const configuracoes = {
       { name: 'name', label: 'Nome do produto', required: true },
       { name: 'categoryId', label: 'Categoria', type: 'category', required: true },
       { name: 'price', label: 'Preço', required: true, placeholder: 'R$ 0,00' },
+      { name: 'estoque', label: 'Estoque (unidades)', type: 'number', required: true, min: 0, step: 1 },
       { name: 'image', label: 'URL ou caminho da imagem', required: true },
       { name: 'brand', label: 'Marca' },
       { name: 'description', label: 'Descrição', type: 'textarea' },
@@ -115,10 +116,12 @@ function AdminModal({ dialog, collections, onSave, onDelete, onClose }) {
                     </select>
                   ) : (
                     <input
-                      type="text"
+                      type={campo.type || 'text'}
                       required={campo.required}
                       placeholder={campo.placeholder || ''}
-                      value={draft[campo.name] || ''}
+                      min={campo.min}
+                      step={campo.step}
+                      value={draft[campo.name] ?? ''}
                       onChange={(event) => setDraft({ ...draft, [campo.name]: event.target.value })}
                     />
                   )}

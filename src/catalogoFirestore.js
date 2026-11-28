@@ -59,6 +59,7 @@ export async function carregarCatalogo() {
       image: dados.imagem || '',
       brand: dados.marca || '',
       description: dados.descricao || '',
+      estoque: Number.isSafeInteger(dados.estoque) && dados.estoque >= 0 ? dados.estoque : null,
       specifications: Array.isArray(dados.especificacoes) ? dados.especificacoes : undefined,
     }
   })
@@ -98,6 +99,14 @@ function dadosFirestore(tipo, item) {
     nome: textoObrigatorio(item.name, 'o nome do produto'),
     precoCentavos: converterPrecoParaCentavos(item.price),
   }
+  if (String(item.estoque ?? '').trim() === '') {
+    throw new Error('Informe o estoque do produto.')
+  }
+  const estoque = Number(item.estoque)
+  if (!Number.isSafeInteger(estoque) || estoque < 0) {
+    throw new Error('O estoque deve ser um número inteiro igual ou maior que zero.')
+  }
+  dados.estoque = estoque
 
   const marca = String(item.brand ?? '').trim()
   const descricao = String(item.description ?? '').trim()

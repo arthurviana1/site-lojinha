@@ -14,6 +14,9 @@ export default function PaginaCarrinho({
 }) {
   const quantidadeTotal = itens.reduce((total, item) => total + item.quantidade, 0)
   const precoTotal = itens.reduce((total, item) => total + item.priceCentavos * item.quantidade, 0)
+  const estoqueInsuficiente = itens.some((item) =>
+    !Number.isSafeInteger(item.estoque) || item.quantidade > item.estoque
+  )
 
   if (carregando) {
     return <main className="cart-page container-fluid"><p role="status">Carregando seu carrinho...</p></main>
@@ -23,6 +26,11 @@ export default function PaginaCarrinho({
     <main className="cart-page container-fluid">
       <h1>Carrinho <span>({quantidadeTotal} {quantidadeTotal === 1 ? 'item' : 'itens'})</span></h1>
       {erroCarrinho && <p className="alert alert-warning" role="alert">{erroCarrinho}</p>}
+      {estoqueInsuficiente && (
+        <p className="alert alert-warning" role="alert">
+          Há produtos sem estoque cadastrado ou com quantidade acima do disponível. Ajuste ou remova esses itens para continuar.
+        </p>
+      )}
       {erroCatalogo ? (
         <p className="alert alert-danger" role="alert">{erroCatalogo}</p>
       ) : itens.length === 0 ? (
@@ -68,7 +76,7 @@ export default function PaginaCarrinho({
                           type="button"
                           aria-label={`Aumentar quantidade de ${item.name}`}
                           onClick={() => onChangeQuantity(item.id, item.quantidade + 1)}
-                          disabled={item.quantidade >= 99}
+                          disabled={item.quantidade >= 99 || !Number.isSafeInteger(item.estoque) || item.quantidade >= item.estoque}
                         >
                           +
                         </button>
@@ -86,7 +94,7 @@ export default function PaginaCarrinho({
           <div className="cart-summary">
             <strong>Total: {formatarPreco(precoTotal / 100)}</strong>
             <button className="btn btn-outline-primary" type="button" onClick={onContinueShopping}>Continuar comprando</button>
-            <button className="btn btn-primary" type="button" onClick={onCheckout}>Finalizar pedido</button>
+            <button className="btn btn-primary" type="button" onClick={onCheckout} disabled={estoqueInsuficiente}>Finalizar pedido</button>
           </div>
         </>
       )}

@@ -62,6 +62,11 @@ export default function PaginaPedidos({ uid, adminMode = false }) {
   return (
     <main className="order-page">
       <h1>{adminMode ? 'Gerenciar pedidos' : 'Meus pedidos'}</h1>
+      {adminMode && (
+        <p className="alert alert-info">
+          O estoque não é atualizado automaticamente. Ajuste manualmente o produto após um pedido ou cancelamento.
+        </p>
+      )}
       {location.state?.pedidoCriado && (
         <p className="alert alert-success" role="status">
           Pedido registrado! Protocolo: <strong>{location.state.pedidoCriado}</strong>

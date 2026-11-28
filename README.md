@@ -8,29 +8,32 @@ A interface foi construída com React e Vite, com estilos e componentes do Boots
 
 ## Escopo atual
 
-O carrinho de uma conta é salvo no Firestore e pode ser carregado em outros dispositivos; o carrinho de visitante fica apenas neste navegador. Ao entrar na conta, os dois carrinhos são mesclados. O formulário de impressão é apenas demonstrativo, e o site não processa pagamentos.
+O carrinho de uma conta é salvo no Firestore e pode ser carregado em outros dispositivos; o carrinho de visitante fica apenas neste navegador. Ao entrar na conta, os dois carrinhos são mesclados. O formulário de impressão envia os arquivos para a API, que prepara um PDF e encaminha os anexos por e-mail. O site não processa pagamentos.
 
 Usuários autenticados podem registrar pedidos para retirada gratuita na loja ou entrega por uma taxa fixa de R$ 10,00. Cada pedido recebe um protocolo e pode ser acompanhado pelo cliente; a administração atualiza seu andamento. O pagamento é combinado no recebimento ou na retirada, fora do site.
+
+O estoque é informado e ajustado manualmente pelo admin no cadastro de cada produto. O site limita a quantidade com base no valor carregado, mas não baixa nem repõe o estoque automaticamente ao criar ou cancelar pedidos; o admin deve atualizar esses valores manualmente.
 
 ## Executar localmente
 
 ```bash
 npm install
-npm run dev
+npm install --prefix api-formulario
 ```
 
 ### Formulário de impressão e API de e-mail
 
 O formulário envia os dados como `multipart/form-data`. A API gera um PDF com as respostas e envia esse PDF e cada arquivo selecionado como anexos separados no mesmo e-mail.
 
-Em um terminal, configure e inicie a API (Node.js 20.6 ou superior):
+Configure a API (Node.js 20.6 ou superior):
+
+Copie `api-formulario/.env.example` para `api-formulario/.env` e configure as credenciais SMTP, o destinatário (`EMAIL_TO`) e a origem do site (`ORIGENS_PERMITIDAS=http://localhost:5173`). Em um terminal, na raiz do projeto, inicie a API:
 
 ```bash
-cd api-formulario
-npm install
+npm start --prefix api-formulario
 ```
 
-Copie `api-formulario/.env.example` para `api-formulario/.env` e configure as credenciais SMTP e o destinatário (`EMAIL_TO`). Em outro terminal, inicie o site:
+Em outro terminal, na raiz do projeto, inicie o site:
 
 ```bash
 npm run dev
