@@ -9,6 +9,44 @@ const textoSimples = (valor) => ['string', 'number', 'boolean'].includes(typeof 
 const limiteArquivo = 10 * 1024 * 1024
 const limiteTotalArquivos = 18 * 1024 * 1024
 
+const armazenamentoLimitado = {
+  _handleFile(req, file, callback) {
+    const partes = []
+    let tamanho = 0
+    let finalizado = false
+
+    function concluir(erro, arquivo) {
+      if (finalizado) return
+      finalizado = true
+      callback(erro, arquivo)
+    }
+
+    file.stream.on('data', (parte) => {
+      const tamanhoTotal = (req.tamanhoArquivos || 0) + parte.length
+      if (tamanhoTotal > limiteTotalArquivos) {
+        const erro = new Error('O tamanho total dos arquivos não pode exceder 18 MB.')
+        erro.code = 'LIMIT_TOTAL_FILE_SIZE'
+        erro.status = 413
+        file.stream.destroy(erro)
+        return
+      }
+
+      req.tamanhoArquivos = tamanhoTotal
+      tamanho += parte.length
+      partes.push(parte)
+    })
+    file.stream.once('error', (erro) => concluir(erro))
+    file.stream.once('end', () => concluir(null, {
+      buffer: Buffer.concat(partes, tamanho),
+      size: tamanho,
+    }))
+  },
+  _removeFile(req, file, callback) {
+    delete file.buffer
+    callback(null)
+  },
+}
+
 function validar(corpo) {
   if (!objeto(corpo)) return 'Envie os dados do formulário.'
 
@@ -53,7 +91,7 @@ function lerRespostas(valor) {
 export function criarApp({ enviarEmail, pasta, origens = [], limite = 5, proxies = 0 }) {
   const app = express()
   const upload = multer({
-    storage: multer.memoryStorage(),
+    storage: armazenamentoLimitado,
     limits: { fileSize: limiteArquivo, files: 5, fields: 4, fieldSize: 100 * 1024 },
   })
 
@@ -106,6 +144,9 @@ export function criarApp({ enviarEmail, pasta, origens = [], limite = 5, proxies
 
   app.use((falha, req, res, next) => {
     if (res.headersSent) return next(falha)
+    if (falha.code === 'LIMIT_TOTAL_FILE_SIZE') {
+      return res.status(413).json({ erro: falha.message })
+    }
     if (falha instanceof multer.MulterError) {
       const erro = falha.code === 'LIMIT_FILE_SIZE'
         ? 'Cada arquivo pode ter no máximo 10 MB.'

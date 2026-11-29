@@ -76,6 +76,21 @@ test('rejeita respostas inválidas e mais de cinco arquivos', async (t) => {
   assert.match((await excesso.json()).erro, /5 arquivos/)
 })
 
+test('rejeita o total de arquivos acima de 18 MB durante o recebimento', async (t) => {
+  let emailEnviado = false
+  const { pasta, enviar } = await montar(t, async () => { emailEnviado = true })
+  const arquivos = [
+    { nome: 'grande-a.pdf', tipo: 'application/pdf', conteudo: new Uint8Array(10 * 1024 * 1024) },
+    { nome: 'grande-b.pdf', tipo: 'application/pdf', conteudo: new Uint8Array(8 * 1024 * 1024 + 1) },
+  ]
+  const resposta = await enviar(criarFormulario({ arquivos }))
+
+  assert.equal(resposta.status, 413)
+  assert.match((await resposta.json()).erro, /total.*18 MB/i)
+  assert.equal(emailEnviado, false)
+  assert.equal(await readdir(pasta).then((arquivosSalvos) => arquivosSalvos.length), 0)
+})
+
 test('mantém o PDF e informa quando o envio do e-mail falha', async (t) => {
   const { pasta, enviar } = await montar(t, async () => { throw new Error('SMTP indisponível') })
   const resposta = await enviar(criarFormulario({

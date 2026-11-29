@@ -15,7 +15,7 @@ function textoObrigatorio(valor, campo) {
   return texto
 }
 
-function converterPrecoParaCentavos(preco) {
+export function converterPrecoParaCentavos(preco) {
   const normalizado = String(preco ?? '').trim().replace(/[^\d,.-]/g, '')
   if (!normalizado) throw new Error('Informe um preço válido, como R$ 19,99.')
 
@@ -27,7 +27,12 @@ function converterPrecoParaCentavos(preco) {
     throw new Error('Informe um preço válido, como R$ 19,99.')
   }
 
-  return Math.round(valor * 100)
+  const centavos = Math.round(valor * 100)
+  if (!Number.isSafeInteger(centavos)) {
+    throw new Error('O preço informado é muito alto para ser salvo com precisão.')
+  }
+
+  return centavos
 }
 
 export async function carregarCatalogo() {
