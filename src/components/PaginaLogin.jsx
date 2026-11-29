@@ -5,6 +5,7 @@ import CampoSenha from './CampoSenha.jsx'
 export default function PaginaLogin({ onLogin, onHome, onRegister, onRecover, authCarregando = false }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [senhaVisivel, setSenhaVisivel] = useState(false)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -33,7 +34,16 @@ export default function PaginaLogin({ onLogin, onHome, onRegister, onRecover, au
             <label htmlFor="login-password">Senha</label>
             <button type="button" onClick={onRecover}>Esqueceu senha?</button>
           </div>
+<<<<<<< Updated upstream
           <CampoSenha id="login-password" value={senha} onChange={(event) => setSenha(event.target.value)} autoComplete="current-password" />
+=======
+          <div className="login-password-field">
+            <input id="login-password" className="form-control" type={senhaVisivel ? 'text' : 'password'} autoComplete="current-password" value={senha} onChange={(event) => setSenha(event.target.value)} required />
+            <button className="login-password-toggle" type="button" aria-controls="login-password" aria-pressed={senhaVisivel} onClick={() => setSenhaVisivel(!senhaVisivel)}>
+              {senhaVisivel ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
+>>>>>>> Stashed changes
           {erro && <p className="login-error" role="alert">{erro}</p>}
           <button className="login-submit btn btn-primary" type="submit" disabled={enviando || authCarregando}>{enviando ? 'Entrando...' : authCarregando ? 'Verificando sessão...' : 'Continuar'}</button>
           <p className="login-register-prompt">Não possui cadastro?</p>

@@ -142,6 +142,30 @@
   cursor: pointer;
 }
 
+.login-password-field {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.login-password-field .form-control {
+  margin-bottom: 0;
+  padding-right: 45px;
+}
+
+.login-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  padding: 2px;
+  transform: translateY(-50%);
+  border: 0;
+  color: var(--navy);
+  background: transparent;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
 .login-submit,
 .login-register {
   min-height: 23px;
@@ -452,6 +476,24 @@
 
   .login-content {
     padding-top: 42px;
+  }
+
+  .login-form,
+  .recovery-form {
+    width: min(100%, 340px);
+  }
+
+  .login-form .form-control,
+  .recovery-form .form-control,
+  .register-fields .form-control {
+    min-height: 40px;
+  }
+
+  .login-submit,
+  .login-register,
+  .recovery-submit,
+  .register-submit {
+    min-height: 40px;
   }
 
   .register-page {

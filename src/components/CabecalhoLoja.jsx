@@ -3,7 +3,7 @@ import iconeCarrinho from '../assets/icones/icone-carrinho.png'
 import iconePerfil from '../assets/icones/icone-perfil.png'
 import Imagem from './Imagem.jsx'
 
-export default function CabecalhoLoja({ categorias, category, activeNav, onHome, onOpenProducts, onOpenPrint, onOpenOrders, onOpenAccount, onOpenCart, onCategoryChange, onSearchSubmit, search, setSearch, adminMode = false, onLogout }) {
+export default function CabecalhoLoja({ activeNav, onHome, onOpenProducts, onOpenPrint, onOpenOrders, onOpenAccount, onOpenCart, onSearchSubmit, search, setSearch, adminMode = false, onLogout }) {
   return (
     <header className="site-header container-fluid d-flex align-items-center">
       <a className="brand flex-shrink-0" href="#inicio" onClick={(event) => { event.preventDefault(); onHome() }} aria-label="Lojinha a Graciosa, página inicial">
@@ -12,11 +12,6 @@ export default function CabecalhoLoja({ categorias, category, activeNav, onHome,
       <form className="search-bar input-group" onSubmit={(event) => { event.preventDefault(); onSearchSubmit() }}>
         <label className="visually-hidden" htmlFor="store-search">Pesquisar produtos</label>
         <input id="store-search" className="form-control" type="search" placeholder="Pesquisar" value={search} onChange={(event) => setSearch(event.target.value)} />
-        <label className="visually-hidden" htmlFor="category-select">Categoria</label>
-        <select id="category-select" className="form-select" value={category} onChange={(event) => onCategoryChange(event.target.value)}>
-          <option>Todas as categorias</option>
-          {categorias.map((categoria) => <option key={categoria.name}>{categoria.name}</option>)}
-        </select>
         <button className="search-button btn" type="submit" aria-label="Pesquisar">⌕</button>
       </form>
       <nav className="main-nav nav" aria-label="Navegação principal">

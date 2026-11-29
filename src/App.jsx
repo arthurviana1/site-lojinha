@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import './Acesso.css'
@@ -131,6 +131,38 @@ function RotaProduto({ produtos, adminMode, onOpenAdmin, onAddToCart, onBuyNow, 
   )
 }
 
+function RotaPesquisa({ produtos, adminMode = false, onOpenAdmin, catalogoCarregando, erroCatalogo }) {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const termo = (searchParams.get('q') || '').trim()
+  if (catalogoCarregando || erroCatalogo) return <EstadoCatalogo erro={erroCatalogo} />
+
+  const termoNormalizado = termo.toLocaleLowerCase('pt-BR')
+  const resultados = produtos.filter((produto) => produto.name.toLocaleLowerCase('pt-BR').includes(termoNormalizado))
+  const titulo = termo ? `Resultados para "${termo}"` : 'Todos os produtos'
+  const mensagemResultados = `${resultados.length} ${resultados.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`
+  const mensagemVazia = termo
+    ? `Nenhum produto encontrado para "${termo}".`
+    : 'Nenhum produto encontrado.'
+
+  return (
+    <main className="store-main">
+      <SecaoProdutos
+        produtos={resultados}
+        titulo={titulo}
+        exibirVerTudo={false}
+        mensagemResultados={mensagemResultados}
+        mensagemVazia={mensagemVazia}
+        adminMode={adminMode}
+        onAdd={() => onOpenAdmin('produto')}
+        onEdit={(item) => onOpenAdmin('produto', produtos.indexOf(item))}
+        onDelete={(item) => onOpenAdmin('produto', produtos.indexOf(item), 'delete')}
+        onSelectProduct={(produto) => navigate(`${adminMode ? '/admin' : ''}/produto/${produto.id}`)}
+      />
+    </main>
+  )
+}
+
 function Loja() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -140,8 +172,7 @@ function Loja() {
   const [produtos, setProdutos] = useState([])
   const [catalogoCarregando, setCatalogoCarregando] = useState(true)
   const [erroCatalogo, setErroCatalogo] = useState('')
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('Todas as categorias')
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') || '')
   const [usuario, setUsuario] = useState(null)
   const [usuarioAdmin, setUsuarioAdmin] = useState(false)
   const [authCarregando, setAuthCarregando] = useState(true)
@@ -310,17 +341,17 @@ function Loja() {
     }
   }, [])
 
-  function navigateTo(section) {
-    navigate(`${paginaAdmin ? '/admin' : ''}/#${section}`)
-    window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' }), 0)
-  }
-
   function goHome() {
     navigate(paginaAdmin ? '/admin' : '/')
   }
 
   function openProductCatalog() {
     navigate(caminhoLoja('/categoria/Categorias'))
+  }
+
+  function searchProducts() {
+    const params = new URLSearchParams({ q: search.trim() })
+    navigate(caminhoLoja(`/pesquisa?${params.toString()}`))
   }
 
   function openPrinting() {
@@ -533,10 +564,6 @@ function Loja() {
     }
   }
 
-  function showProducts() {
-    navigateTo('produtos')
-  }
-
   async function atualizarCatalogoAposGravacao() {
     try {
       const catalogo = await carregarCatalogo()
@@ -610,8 +637,6 @@ function Loja() {
       {erroSessao && <div className="alert alert-danger m-3" role="alert">{erroSessao}</div>}
       {!paginaAcesso && (
         <CabecalhoLoja
-          categorias={categorias}
-          category={category}
           activeNav={activeNav}
           onHome={goHome}
           onOpenProducts={openProductCatalog}
@@ -621,8 +646,7 @@ function Loja() {
           onOpenCart={openCart}
           adminMode={paginaAdmin && usuarioAdmin}
           onLogout={logout}
-          onCategoryChange={(value) => { setCategory(value); showProducts() }}
-          onSearchSubmit={() => category === 'Todas as categorias' ? navigateTo('produtos') : navigate(caminhoLoja(`/categoria/${encodeURIComponent(category)}`))}
+          onSearchSubmit={searchProducts}
           search={search}
           setSearch={setSearch}
         />
@@ -640,6 +664,7 @@ function Loja() {
           </main>
         ))} />
         <Route path="/admin/categoria/:nomeCategoria" element={protegerRotaAdmin(<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
+        <Route path="/admin/pesquisa" element={protegerRotaAdmin(<RotaPesquisa produtos={produtos} adminMode onOpenAdmin={openAdminDialog} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/produto/:idProduto" element={protegerRotaAdmin(<RotaProduto produtos={produtos} adminMode onOpenAdmin={openAdminDialog} onAddToCart={adicionarAoCarrinho} onBuyNow={comprarAgora} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />)} />
         <Route path="/admin/carrinho" element={protegerRotaAdmin(<PaginaCarrinho itens={itensCarrinho} carregando={catalogoCarregando || carrinhoCarregando} erroCatalogo={erroCatalogo} erroCarrinho={erroCarrinho} onChangeQuantity={alterarQuantidadeCarrinho} onRemove={removerDoCarrinho} onContinueShopping={openProductCatalog} onCheckout={iniciarFinalizacaoPedido} />)} />
         <Route path="/admin/pedidos" element={protegerRotaAdmin(<PaginaPedidos key={usuario?.uid} uid={usuario?.uid} adminMode />)} />
@@ -652,6 +677,7 @@ function Loja() {
             <SecaoProdutos produtos={filteredProducts} onSelectProduct={(produto) => navigate(`/produto/${produto.id}`)} onShowAll={openProductCatalog} />
           </main>
         )} />
+        <Route path="/pesquisa" element={<RotaPesquisa produtos={produtos} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
         <Route path="/categoria/:nomeCategoria" element={<RotaCategoria categorias={todasCategorias} categoriasGerenciaveis={categorias} produtos={produtos} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
         <Route path="/produto/:idProduto" element={<RotaProduto produtos={produtos} onAddToCart={adicionarAoCarrinho} onBuyNow={comprarAgora} catalogoCarregando={catalogoCarregando} erroCatalogo={erroCatalogo} />} />
         <Route path="/login" element={<PaginaLogin authCarregando={authCarregando} onLogin={login} onHome={goHome} onRegister={openRegistration} onRecover={openRecovery} />} />
