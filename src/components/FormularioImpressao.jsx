@@ -36,10 +36,19 @@ export default function FormularioImpressao() {
     arquivos.forEach((arquivo) => dados.append('arquivos', arquivo))
 
     try {
-      const resposta = await fetch(
-        import.meta.env.VITE_API_URL || 'https://site-lojinha.onrender.com/api/formulario',
-        { method: 'POST', body: dados },
-      )
+      const urlApi = new URL(import.meta.env.VITE_API_URL || 'https://site-lojinha.onrender.com')
+      const caminhoApi = urlApi.pathname.replace(/\/+$/, '')
+      urlApi.pathname = caminhoApi.endsWith('/api/formulario')
+        ? caminhoApi
+        : `${caminhoApi}/api/formulario`
+
+      const resposta = await fetch(urlApi, { method: 'POST', body: dados })
+      const tipoConteudo = resposta.headers.get('content-type') || ''
+      if (!tipoConteudo.toLowerCase().includes('json')) {
+        throw new Error(
+          `A API respondeu com conteúdo não JSON (HTTP ${resposta.status}). Verifique se VITE_API_URL no deploy do site aponta para a URL da API terminada em /api/formulario.`,
+        )
+      }
       const resultado = await resposta.json()
       if (!resposta.ok) throw new Error(resultado.erro || 'Não foi possível enviar o pedido.')
 
