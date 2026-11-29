@@ -2,7 +2,7 @@ import path from 'node:path'
 import { criarApp } from './app.js'
 import { criarEnviador } from './email.js'
 
-const faltando = ['SMTP_HOST', 'EMAIL_FROM', 'EMAIL_TO'].filter((variavel) => !process.env[variavel])
+const faltando = ['BREVO_API_KEY', 'EMAIL_FROM', 'EMAIL_TO'].filter((variavel) => !process.env[variavel])
 if (faltando.length) {
   console.error(`Configure no .env: ${faltando.join(', ')}`)
   process.exit(1)

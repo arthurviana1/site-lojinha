@@ -92,7 +92,7 @@ test('rejeita o total de arquivos acima de 18 MB durante o recebimento', async (
 })
 
 test('mantém o PDF e informa quando o envio do e-mail falha', async (t) => {
-  const { pasta, enviar } = await montar(t, async () => { throw new Error('SMTP indisponível') })
+  const { pasta, enviar } = await montar(t, async () => { throw new Error('Brevo indisponível') })
   const resposta = await enviar(criarFormulario({
     arquivos: [{ nome: 'pedido.pdf', tipo: 'application/pdf', conteudo: 'arquivo de impressão' }],
   }))
