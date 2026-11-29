@@ -37,7 +37,7 @@ export default function FormularioImpressao() {
 
     try {
       const resposta = await fetch(
-        import.meta.env.VITE_API_URL || 'http://localhost:3000/api/formulario',
+        import.meta.env.VITE_API_URL || 'https://site-lojinha.onrender.com',
         { method: 'POST', body: dados },
       )
       const resultado = await resposta.json()
